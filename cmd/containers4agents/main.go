@@ -253,6 +253,8 @@ func applyProfile(cfg *config.Config, profile policy.RuntimeProfile) {
 	cfg.ContainerDropAllCapabilities = profile.Security.DropAllCapabilities
 	cfg.ContainerNoNewPrivileges = profile.Security.NoNewPrivileges
 	cfg.ContainerReadOnlyRootFS = profile.Security.ReadOnlyRootFS
+	cfg.ContainerRuntime = profile.Security.Runtime
+	cfg.ContainerStartDockerd = profile.Nested.StartDockerd
 	if profile.Security.SeccompProfilePath != "" {
 		cfg.ContainerSeccompProfilePath = profile.Security.SeccompProfilePath
 	}

@@ -39,26 +39,30 @@ type Config struct {
 	ContainerExecUser            string
 	ContainerDropAllCapabilities bool
 	ContainerNoNewPrivileges     bool
-	ContainerReadOnlyRootFS      bool
-	ContainerSeccompProfilePath  string
-	ContainerFileCountMax        int64
-	ReconcileEnabled             bool
-	ReconcileDistributed         bool
-	ReconcileInterval            time.Duration
-	ReconcileLockKey             int64
-	ReconcileFollowerRetry       time.Duration
-	IdleStopTimeout              time.Duration
-	StoppedRetentionTimeout      time.Duration
-	IdempotencyTTL               time.Duration
-	ExecTimeout                  time.Duration
-	ExecMaxStdoutBytes           int
-	ExecMaxStderrBytes           int
-	FileMaxUploadBytes           int
-	FileMaxDownloadBytes         int
-	WorkspaceDiskQuotaBytes      int64
-	ReadTimeout                  time.Duration
-	WriteTimeout                 time.Duration
-	IdleTimeout                  time.Duration
+	// ContainerRuntime is the Docker runtime ("" is Docker's default); ContainerStartDockerd
+	// starts the image's dockerd (nested profiles, sysbox-runc only).
+	ContainerRuntime            string
+	ContainerStartDockerd       bool
+	ContainerReadOnlyRootFS     bool
+	ContainerSeccompProfilePath string
+	ContainerFileCountMax       int64
+	ReconcileEnabled            bool
+	ReconcileDistributed        bool
+	ReconcileInterval           time.Duration
+	ReconcileLockKey            int64
+	ReconcileFollowerRetry      time.Duration
+	IdleStopTimeout             time.Duration
+	StoppedRetentionTimeout     time.Duration
+	IdempotencyTTL              time.Duration
+	ExecTimeout                 time.Duration
+	ExecMaxStdoutBytes          int
+	ExecMaxStderrBytes          int
+	FileMaxUploadBytes          int
+	FileMaxDownloadBytes        int
+	WorkspaceDiskQuotaBytes     int64
+	ReadTimeout                 time.Duration
+	WriteTimeout                time.Duration
+	IdleTimeout                 time.Duration
 
 	// DefaultImageName is the image a create without one gets.
 	DefaultImageName string
