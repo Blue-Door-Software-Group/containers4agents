@@ -127,10 +127,15 @@ func (s *Service) Execute(ctx context.Context, externalID string, command []stri
 		}
 	}
 	defer func() {
-		if endErr := s.repo.EndExecution(ctx, row.ExternalID); endErr != nil && !errors.Is(endErr, repository.ErrNotFound) {
+		// Release with a context of its own: if the caller went away (its request was
+		// cancelled), releasing with theirs fails and the container stays locked as
+		// "execution already in progress".
+		relCtx, relCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer relCancel()
+		if endErr := s.repo.EndExecution(relCtx, row.ExternalID); endErr != nil && !errors.Is(endErr, repository.ErrNotFound) {
 			obslog.WithRequestID(ctx, slog.Default()).WarnContext(ctx, "failed to release execution lease", "component", "execution", "operation", "exec", "error_category", obslog.ErrorCategory(endErr))
 		}
-		if count, countErr := s.repo.CountExecutionInProgress(ctx); countErr == nil {
+		if count, countErr := s.repo.CountExecutionInProgress(relCtx); countErr == nil {
 			s.setExecInProgress(count)
 		}
 	}()

@@ -406,3 +406,37 @@ func TestNormalizeStatusRecognizesPhase5Statuses(t *testing.T) {
 		})
 	}
 }
+
+// A caller that goes away mid-exec (its request cancelled) must not leave the container locked:
+// the lease is released with a context of its own.
+func TestExecuteReleasesTheLeaseWhenTheCallerIsCancelled(t *testing.T) {
+	providerRef := "provider-1"
+	var released bool
+	var releasedCtxErr error
+	svc := NewService(
+		fakeRepo{
+			getFn: func(_ context.Context, _ string) (*repository.Container, error) {
+				return &repository.Container{ExternalID: "c1", State: lifecycle.StateRunning, ProviderRef: &providerRef}, nil
+			},
+			updateIfCurrent: func(_ context.Context, _ repository.UpdateStateParams, _ string) (*repository.Container, error) {
+				return &repository.Container{}, nil
+			},
+			beginExecFn: func(_ context.Context, _ string, _ string) error { return nil },
+			endExecFn: func(ctx context.Context, _ string) error {
+				released, releasedCtxErr = true, ctx.Err()
+				return ctx.Err()
+			},
+		},
+		fakeProvider{execFn: func(ctx context.Context, _ string, _ types.ExecRequest) (types.ExecResult, error) {
+			<-ctx.Done() // the caller cancels while the command runs
+			return types.ExecResult{}, ctx.Err()
+		}},
+		config.Config{ExecTimeout: 3 * time.Second, ExecMaxStdoutBytes: 128, ExecMaxStderrBytes: 128},
+	)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	_, _ = svc.Execute(ctx, "c1", []string{"sleep", "100"}, nil)
+	if !released || releasedCtxErr != nil {
+		t.Fatalf("lease released=%v with a live context=%v", released, releasedCtxErr == nil)
+	}
+}
