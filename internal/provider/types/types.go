@@ -41,6 +41,10 @@ type RuntimeOptions struct {
 	NoNewPrivileges     bool
 	ReadOnlyRootFS      bool
 	SeccompProfilePath  string
+	// Runtime is the Docker runtime ("" is Docker's default); StartDockerd starts the image's
+	// dockerd as the container's root before the idle process (nested profiles, sysbox-runc).
+	Runtime      string
+	StartDockerd bool
 }
 
 type ProviderContainer struct {

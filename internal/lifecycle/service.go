@@ -226,6 +226,8 @@ func (s *Service) CreateContainer(ctx context.Context, opts CreateOptions) (*Con
 			NoNewPrivileges:     settings.ContainerNoNewPrivileges,
 			ReadOnlyRootFS:      settings.ContainerReadOnlyRootFS,
 			SeccompProfilePath:  settings.ContainerSeccompProfilePath,
+			Runtime:             settings.ContainerRuntime,
+			StartDockerd:        settings.ContainerStartDockerd,
 		},
 	})
 	if err != nil {

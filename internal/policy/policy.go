@@ -95,8 +95,21 @@ type RuntimeProfile struct {
 		NoNewPrivileges     bool   `yaml:"no_new_privileges"`
 		ReadOnlyRootFS      bool   `yaml:"read_only_root_fs"`
 		SeccompProfilePath  string `yaml:"seccomp_profile_path"`
+		// Runtime is the Docker runtime containers on this profile use: empty (Docker's
+		// default, as before), runc, or sysbox-runc (user-namespaced system containers).
+		Runtime string `yaml:"runtime"`
 	} `yaml:"security"`
+	// Nested gives a container its own container engine (ShipFriday ADR 0x013). Opt-in, and
+	// only with the sysbox-runc runtime.
+	Nested struct {
+		// StartDockerd starts the image's dockerd as the container's root (root of its own
+		// user namespace under Sysbox) before the usual idle process.
+		StartDockerd bool `yaml:"start_dockerd"`
+	} `yaml:"nested"`
 }
+
+// RuntimeSysbox is the Sysbox runtime, the only one nested profiles may use.
+const RuntimeSysbox = "sysbox-runc"
 
 var ErrInvalidPolicy = errors.New("invalid resource policy")
 
@@ -249,6 +262,16 @@ func validateProfile(profile RuntimeProfile) error {
 	}
 	if profile.Files.MaxUploadBytes <= 0 || profile.Files.MaxDownloadBytes <= 0 {
 		return fmt.Errorf("%w: file transfer limits must be greater than zero", ErrInvalidPolicy)
+	}
+	switch profile.Security.Runtime {
+	case "", "runc", RuntimeSysbox:
+	default:
+		return fmt.Errorf("%w: security.runtime must be empty, runc or %s", ErrInvalidPolicy, RuntimeSysbox)
+	}
+	// A root main process with a container engine is only safe in a user namespace: never on
+	// runc, whatever else the profile says.
+	if profile.Nested.StartDockerd && profile.Security.Runtime != RuntimeSysbox {
+		return fmt.Errorf("%w: nested.start_dockerd needs security.runtime: %s", ErrInvalidPolicy, RuntimeSysbox)
 	}
 	return nil
 }

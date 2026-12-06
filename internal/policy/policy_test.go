@@ -130,3 +130,30 @@ func TestValidateImages(t *testing.T) {
 		t.Fatal("unknown default_image")
 	}
 }
+
+func TestValidateNestedProfiles(t *testing.T) {
+	base := Defaults()
+	p := base.Profiles[base.ActiveProfile]
+
+	p.Security.Runtime = "nvidia"
+	if err := validateProfile(p); err == nil {
+		t.Fatal("an unknown runtime was accepted")
+	}
+	p.Security.Runtime = ""
+	p.Nested.StartDockerd = true
+	if err := validateProfile(p); err == nil {
+		t.Fatal("start_dockerd without sysbox-runc was accepted")
+	}
+	p.Security.Runtime = "runc"
+	if err := validateProfile(p); err == nil {
+		t.Fatal("start_dockerd on runc was accepted")
+	}
+	p.Security.Runtime = RuntimeSysbox
+	if err := validateProfile(p); err != nil {
+		t.Fatalf("a sysbox nested profile: %v", err)
+	}
+	// Profiles that don't use the new settings validate as before.
+	if err := validateProfile(base.Profiles[base.ActiveProfile]); err != nil {
+		t.Fatalf("defaults: %v", err)
+	}
+}

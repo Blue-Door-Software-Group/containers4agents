@@ -95,6 +95,38 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 		return types.ProviderContainer{}, err
 	}
 
+	networkMode, err := p.networkMode(ctx, spec.Network)
+	if err != nil {
+		return types.ProviderContainer{}, err
+	}
+	var mounts []mount.Mount
+	if spec.Persistent {
+		name, err := p.ensureWorkspaceVolume(ctx, spec.ExternalID)
+		if err != nil {
+			return types.ProviderContainer{}, err
+		}
+		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: name, Target: "/workspace"})
+	}
+	cfg, hostCfg := containerConfig(spec, networkMode, mounts)
+
+	created, err := p.cli.ContainerCreate(ctx, cfg, hostCfg, nil, nil, "")
+	if err != nil {
+		return types.ProviderContainer{}, mapDockerErr(err)
+	}
+	containerID := strings.TrimSpace(created.ID)
+	if err := p.cli.ContainerStart(ctx, containerID, container.StartOptions{}); err != nil {
+		return types.ProviderContainer{}, mapDockerErr(err)
+	}
+
+	return types.ProviderContainer{
+		ProviderRef: containerID,
+		State:       "running",
+	}, nil
+}
+
+// containerConfig is the Docker config for a sandbox: a pure function of the spec, so tests
+// can pin what a create asks Docker for.
+func containerConfig(spec types.SandboxSpec, networkMode container.NetworkMode, mounts []mount.Mount) (*container.Config, *container.HostConfig) {
 	cfg := &container.Config{
 		Image:      spec.Image,
 		WorkingDir: "/workspace",
@@ -109,18 +141,14 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 		Cmd: []string{"sh", "-lc", "mkdir -p /workspace; chmod 0777 /workspace 2>/dev/null; exec sleep infinity"},
 	}
 
-	networkMode, err := p.networkMode(ctx, spec.Network)
-	if err != nil {
-		return types.ProviderContainer{}, err
+	if spec.Runtime.StartDockerd {
+		// Nested profiles (sysbox-runc only, enforced by the policy): the main process is root
+		// of the container's own user namespace, starts the image's dockerd, then idles. Execs
+		// still run as the profile's exec user.
+		cfg.User = "0"
+		cfg.Cmd = []string{"sh", "-lc", "mkdir -p /workspace; chmod 0777 /workspace 2>/dev/null; (dockerd >/var/log/c4a-dockerd.log 2>&1 &); exec sleep infinity"}
 	}
-	var mounts []mount.Mount
-	if spec.Persistent {
-		name, err := p.ensureWorkspaceVolume(ctx, spec.ExternalID)
-		if err != nil {
-			return types.ProviderContainer{}, err
-		}
-		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: name, Target: "/workspace"})
-	}
+
 	hostCfg := &container.HostConfig{
 		Mounts:      mounts,
 		NetworkMode: networkMode,
@@ -136,6 +164,7 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 		Privileged:      false,
 		AutoRemove:      false,
 		RestartPolicy:   container.RestartPolicy{Name: "no"},
+		Runtime:         spec.Runtime.Runtime,
 	}
 	if spec.Runtime.MemoryMaxBytes <= 0 {
 		hostCfg.Resources.Memory = 0
@@ -163,19 +192,7 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 		}
 	}
 
-	created, err := p.cli.ContainerCreate(ctx, cfg, hostCfg, nil, nil, "")
-	if err != nil {
-		return types.ProviderContainer{}, mapDockerErr(err)
-	}
-	containerID := strings.TrimSpace(created.ID)
-	if err := p.cli.ContainerStart(ctx, containerID, container.StartOptions{}); err != nil {
-		return types.ProviderContainer{}, mapDockerErr(err)
-	}
-
-	return types.ProviderContainer{
-		ProviderRef: containerID,
-		State:       "running",
-	}, nil
+	return cfg, hostCfg
 }
 
 func (p *Provider) StartSandbox(ctx context.Context, providerRef string) error {
