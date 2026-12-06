@@ -166,6 +166,12 @@ func containerConfig(spec types.SandboxSpec, networkMode container.NetworkMode, 
 		RestartPolicy:   container.RestartPolicy{Name: "no"},
 		Runtime:         spec.Runtime.Runtime,
 	}
+	if spec.Runtime.StartDockerd {
+		// An init as PID 1 reaps the shims and processes nested containers leave behind;
+		// sleep doesn't, and the zombies count against the profile's pids limit.
+		initOn := true
+		hostCfg.Init = &initOn
+	}
 	if spec.Runtime.MemoryMaxBytes <= 0 {
 		hostCfg.Resources.Memory = 0
 		hostCfg.Resources.MemorySwap = 0

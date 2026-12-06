@@ -21,7 +21,7 @@ func TestContainerConfigUnchangedWithoutNestedOptions(t *testing.T) {
 	if !reflect.DeepEqual([]string(cfg.Cmd), wantCmd) || cfg.User != "" || cfg.WorkingDir != "/workspace" {
 		t.Fatalf("config: cmd %v user %q", cfg.Cmd, cfg.User)
 	}
-	if host.Runtime != "" || host.Privileged || !reflect.DeepEqual([]string(host.CapDrop), []string{"ALL"}) ||
+	if host.Init != nil || host.Runtime != "" || host.Privileged || !reflect.DeepEqual([]string(host.CapDrop), []string{"ALL"}) ||
 		!reflect.DeepEqual(host.SecurityOpt, []string{"no-new-privileges"}) || *host.Resources.PidsLimit != 256 || host.NetworkMode != "none" {
 		t.Fatalf("host config: %+v", host)
 	}
@@ -34,6 +34,9 @@ func TestContainerConfigNestedStartsDockerdUnderSysbox(t *testing.T) {
 	cfg, host := containerConfig(spec, container.NetworkMode("c4a-egress"), nil)
 	if cfg.User != "0" || len(cfg.Cmd) != 3 || cfg.Cmd[2] != "mkdir -p /workspace; chmod 0777 /workspace 2>/dev/null; (dockerd >/var/log/c4a-dockerd.log 2>&1 &); exec sleep infinity" {
 		t.Fatalf("config: user %q cmd %v", cfg.User, cfg.Cmd)
+	}
+	if host.Init == nil || !*host.Init {
+		t.Fatal("nested sandboxes need an init to reap nested containers' processes")
 	}
 	if host.Runtime != "sysbox-runc" || host.Privileged || !reflect.DeepEqual(host.SecurityOpt, []string{"no-new-privileges"}) {
 		t.Fatalf("host config: %+v", host)
