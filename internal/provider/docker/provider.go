@@ -145,8 +145,16 @@ func containerConfig(spec types.SandboxSpec, networkMode container.NetworkMode, 
 		// Nested profiles (sysbox-runc only, enforced by the policy): the main process is root
 		// of the container's own user namespace, starts the image's dockerd, then idles. Execs
 		// still run as the profile's exec user.
+		// Not a login shell: as root, the image's profile scripts would create the exec user's
+		// $HOME owned by root.
 		cfg.User = "0"
-		cfg.Cmd = []string{"sh", "-lc", "mkdir -p /workspace; chmod 0777 /workspace 2>/dev/null; (dockerd >/var/log/c4a-dockerd.log 2>&1 &); exec sleep infinity"}
+		cfg.Cmd = []string{"sh", "-c", "mkdir -p /workspace; chmod 0777 /workspace 2>/dev/null; (dockerd >/var/log/c4a-dockerd.log 2>&1 &); exec sleep infinity"}
+		// File scripts run as the container's user unless this label names another. Here that's
+		// root, whose login shell would create the exec user's $HOME (and caches) owned by root:
+		// so file operations run as the exec user instead.
+		if spec.Runtime.ExecUser != "" {
+			cfg.Labels[filesUserLabel] = spec.Runtime.ExecUser
+		}
 	}
 
 	hostCfg := &container.HostConfig{
@@ -809,6 +817,26 @@ func (p *Provider) runExec(
 	return inspect.ExitCode, nil
 }
 
+// filesUserLabel names the user file scripts run as; set on nested sandboxes only.
+const filesUserLabel = "c4a.files_user"
+
+// fileScriptUserFromLabels is the exec user for a file script: the label's, or "" for the
+// container's own user (every sandbox without the label, as before it existed).
+func fileScriptUserFromLabels(labels map[string]string) string {
+	return labels[filesUserLabel]
+}
+
+func (p *Provider) fileScriptUser(ctx context.Context, providerRef string) (string, error) {
+	inspect, err := p.cli.ContainerInspect(ctx, providerRef)
+	if err != nil {
+		return "", err
+	}
+	if inspect.Config == nil {
+		return "", nil
+	}
+	return fileScriptUserFromLabels(inspect.Config.Labels), nil
+}
+
 func (p *Provider) runFileScript(
 	ctx context.Context,
 	providerRef string,
@@ -819,7 +847,11 @@ func (p *Provider) runFileScript(
 	operation string,
 	filePath string,
 ) error {
-	exitCode, err := p.runExec(ctx, providerRef, cmd, "", nil, stdin, stdout, stderrBuffer)
+	user, err := p.fileScriptUser(ctx, providerRef)
+	if err != nil {
+		return p.mapFileOpErr(err, "", operation, filePath)
+	}
+	exitCode, err := p.runExec(ctx, providerRef, cmd, user, nil, stdin, stdout, stderrBuffer)
 	if err != nil {
 		if p.devMode {
 			slog.WarnContext(
