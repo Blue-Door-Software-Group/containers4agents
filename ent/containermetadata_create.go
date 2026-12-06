@@ -249,6 +249,40 @@ func (_c *ContainerMetadataCreate) SetNillableStoragePolicy(v *string) *Containe
 	return _c
 }
 
+// SetImageRef sets the "image_ref" field.
+func (_c *ContainerMetadataCreate) SetImageRef(v string) *ContainerMetadataCreate {
+	_c.mutation.SetImageRef(v)
+	return _c
+}
+
+// SetNillableImageRef sets the "image_ref" field if the given value is not nil.
+func (_c *ContainerMetadataCreate) SetNillableImageRef(v *string) *ContainerMetadataCreate {
+	if v != nil {
+		_c.SetImageRef(*v)
+	}
+	return _c
+}
+
+// SetEgressAllowlist sets the "egress_allowlist" field.
+func (_c *ContainerMetadataCreate) SetEgressAllowlist(v []string) *ContainerMetadataCreate {
+	_c.mutation.SetEgressAllowlist(v)
+	return _c
+}
+
+// SetImageDigest sets the "image_digest" field.
+func (_c *ContainerMetadataCreate) SetImageDigest(v string) *ContainerMetadataCreate {
+	_c.mutation.SetImageDigest(v)
+	return _c
+}
+
+// SetNillableImageDigest sets the "image_digest" field if the given value is not nil.
+func (_c *ContainerMetadataCreate) SetNillableImageDigest(v *string) *ContainerMetadataCreate {
+	if v != nil {
+		_c.SetImageDigest(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ContainerMetadataCreate) SetID(v uuid.UUID) *ContainerMetadataCreate {
 	_c.mutation.SetID(v)
@@ -471,6 +505,18 @@ func (_c *ContainerMetadataCreate) createSpec() (*ContainerMetadata, *sqlgraph.C
 	if value, ok := _c.mutation.StoragePolicy(); ok {
 		_spec.SetField(containermetadata.FieldStoragePolicy, field.TypeString, value)
 		_node.StoragePolicy = value
+	}
+	if value, ok := _c.mutation.ImageRef(); ok {
+		_spec.SetField(containermetadata.FieldImageRef, field.TypeString, value)
+		_node.ImageRef = value
+	}
+	if value, ok := _c.mutation.EgressAllowlist(); ok {
+		_spec.SetField(containermetadata.FieldEgressAllowlist, field.TypeJSON, value)
+		_node.EgressAllowlist = value
+	}
+	if value, ok := _c.mutation.ImageDigest(); ok {
+		_spec.SetField(containermetadata.FieldImageDigest, field.TypeString, value)
+		_node.ImageDigest = value
 	}
 	return _node, _spec
 }

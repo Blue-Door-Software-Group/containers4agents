@@ -251,6 +251,26 @@ func (_u *ContainerMetadataUpdate) SetNillableExecInProgress(v *bool) *Container
 	return _u
 }
 
+// SetImageDigest sets the "image_digest" field.
+func (_u *ContainerMetadataUpdate) SetImageDigest(v string) *ContainerMetadataUpdate {
+	_u.mutation.SetImageDigest(v)
+	return _u
+}
+
+// SetNillableImageDigest sets the "image_digest" field if the given value is not nil.
+func (_u *ContainerMetadataUpdate) SetNillableImageDigest(v *string) *ContainerMetadataUpdate {
+	if v != nil {
+		_u.SetImageDigest(*v)
+	}
+	return _u
+}
+
+// ClearImageDigest clears the value of the "image_digest" field.
+func (_u *ContainerMetadataUpdate) ClearImageDigest() *ContainerMetadataUpdate {
+	_u.mutation.ClearImageDigest()
+	return _u
+}
+
 // Mutation returns the ContainerMetadataMutation object of the builder.
 func (_u *ContainerMetadataUpdate) Mutation() *ContainerMetadataMutation {
 	return _u.mutation
@@ -390,6 +410,18 @@ func (_u *ContainerMetadataUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if _u.mutation.StoragePolicyCleared() {
 		_spec.ClearField(containermetadata.FieldStoragePolicy, field.TypeString)
+	}
+	if _u.mutation.ImageRefCleared() {
+		_spec.ClearField(containermetadata.FieldImageRef, field.TypeString)
+	}
+	if _u.mutation.EgressAllowlistCleared() {
+		_spec.ClearField(containermetadata.FieldEgressAllowlist, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ImageDigest(); ok {
+		_spec.SetField(containermetadata.FieldImageDigest, field.TypeString, value)
+	}
+	if _u.mutation.ImageDigestCleared() {
+		_spec.ClearField(containermetadata.FieldImageDigest, field.TypeString)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -634,6 +666,26 @@ func (_u *ContainerMetadataUpdateOne) SetNillableExecInProgress(v *bool) *Contai
 	return _u
 }
 
+// SetImageDigest sets the "image_digest" field.
+func (_u *ContainerMetadataUpdateOne) SetImageDigest(v string) *ContainerMetadataUpdateOne {
+	_u.mutation.SetImageDigest(v)
+	return _u
+}
+
+// SetNillableImageDigest sets the "image_digest" field if the given value is not nil.
+func (_u *ContainerMetadataUpdateOne) SetNillableImageDigest(v *string) *ContainerMetadataUpdateOne {
+	if v != nil {
+		_u.SetImageDigest(*v)
+	}
+	return _u
+}
+
+// ClearImageDigest clears the value of the "image_digest" field.
+func (_u *ContainerMetadataUpdateOne) ClearImageDigest() *ContainerMetadataUpdateOne {
+	_u.mutation.ClearImageDigest()
+	return _u
+}
+
 // Mutation returns the ContainerMetadataMutation object of the builder.
 func (_u *ContainerMetadataUpdateOne) Mutation() *ContainerMetadataMutation {
 	return _u.mutation
@@ -803,6 +855,18 @@ func (_u *ContainerMetadataUpdateOne) sqlSave(ctx context.Context) (_node *Conta
 	}
 	if _u.mutation.StoragePolicyCleared() {
 		_spec.ClearField(containermetadata.FieldStoragePolicy, field.TypeString)
+	}
+	if _u.mutation.ImageRefCleared() {
+		_spec.ClearField(containermetadata.FieldImageRef, field.TypeString)
+	}
+	if _u.mutation.EgressAllowlistCleared() {
+		_spec.ClearField(containermetadata.FieldEgressAllowlist, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ImageDigest(); ok {
+		_spec.SetField(containermetadata.FieldImageDigest, field.TypeString, value)
+	}
+	if _u.mutation.ImageDigestCleared() {
+		_spec.ClearField(containermetadata.FieldImageDigest, field.TypeString)
 	}
 	_node = &ContainerMetadata{config: _u.config}
 	_spec.Assign = _node.assignValues

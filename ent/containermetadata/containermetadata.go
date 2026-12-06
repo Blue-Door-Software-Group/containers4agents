@@ -50,6 +50,12 @@ const (
 	FieldLifecyclePolicy = "lifecycle_policy"
 	// FieldStoragePolicy holds the string denoting the storage_policy field in the database.
 	FieldStoragePolicy = "storage_policy"
+	// FieldImageRef holds the string denoting the image_ref field in the database.
+	FieldImageRef = "image_ref"
+	// FieldEgressAllowlist holds the string denoting the egress_allowlist field in the database.
+	FieldEgressAllowlist = "egress_allowlist"
+	// FieldImageDigest holds the string denoting the image_digest field in the database.
+	FieldImageDigest = "image_digest"
 	// Table holds the table name of the containermetadata in the database.
 	Table = "container_metadata"
 )
@@ -75,6 +81,9 @@ var Columns = []string{
 	FieldImageName,
 	FieldLifecyclePolicy,
 	FieldStoragePolicy,
+	FieldImageRef,
+	FieldEgressAllowlist,
+	FieldImageDigest,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -206,4 +215,14 @@ func ByLifecyclePolicy(opts ...sql.OrderTermOption) OrderOption {
 // ByStoragePolicy orders the results by the storage_policy field.
 func ByStoragePolicy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStoragePolicy, opts...).ToFunc()
+}
+
+// ByImageRef orders the results by the image_ref field.
+func ByImageRef(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageRef, opts...).ToFunc()
+}
+
+// ByImageDigest orders the results by the image_digest field.
+func ByImageDigest(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageDigest, opts...).ToFunc()
 }

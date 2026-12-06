@@ -31,8 +31,13 @@ type Container struct {
 	// ImageName is the registered image ("" on rows from before images: the default image).
 	ImageName string
 	// LifecyclePolicy ("stop_only" or "") and StoragePolicy ("persistent" or "").
-	LifecyclePolicy          string
-	StoragePolicy            string
+	LifecyclePolicy string
+	StoragePolicy   string
+	// ImageRef is a request image's reference (empty for registered images); EgressAllowlist
+	// its proxy's hosts; ImageDigest what the container was created from, when known.
+	ImageRef                 string
+	EgressAllowlist          []string
+	ImageDigest              string
 	ProviderRef              *string
 	CreatedAt                time.Time
 	UpdatedAt                time.Time
@@ -50,6 +55,9 @@ type CreateParams struct {
 	Profile      string
 	ImageVersion string
 	ImageName    string
+	// ImageRef and EgressAllowlist: a request image's reference and allowlist.
+	ImageRef        string
+	EgressAllowlist []string
 	// LifecyclePolicy and StoragePolicy are the create's policies ("" for the defaults).
 	LifecyclePolicy string
 	StoragePolicy   string
@@ -86,6 +94,8 @@ type UpdateStateParams struct {
 	ClearNextPruneRetryAt       bool
 	LastPruneError              *string
 	ClearLastPruneError         bool
+	// ImageDigest records the image the container was created from.
+	ImageDigest *string
 }
 
 type IdempotencyRecord struct {
@@ -159,6 +169,12 @@ func (r *EntContainerRepository) Create(ctx context.Context, params CreateParams
 	if params.StoragePolicy != "" {
 		create.SetStoragePolicy(params.StoragePolicy)
 	}
+	if params.ImageRef != "" {
+		create.SetImageRef(params.ImageRef)
+	}
+	if len(params.EgressAllowlist) > 0 {
+		create.SetEgressAllowlist(params.EgressAllowlist)
+	}
 	row, err := create.Save(ctx)
 	if err != nil {
 		_ = tx.Rollback()
@@ -193,6 +209,9 @@ func (r *EntContainerRepository) UpdateState(ctx context.Context, params UpdateS
 		Where(containermetadata.ExternalIDEQ(params.ExternalID)).
 		SetState(params.State)
 
+	if params.ImageDigest != nil {
+		update.SetImageDigest(*params.ImageDigest)
+	}
 	if params.ProviderRef != nil {
 		update.SetProviderRef(*params.ProviderRef)
 	}
@@ -257,6 +276,9 @@ func (r *EntContainerRepository) UpdateStateIfCurrent(
 		).
 		SetState(params.State)
 
+	if params.ImageDigest != nil {
+		update.SetImageDigest(*params.ImageDigest)
+	}
 	if params.ProviderRef != nil {
 		update.SetProviderRef(*params.ProviderRef)
 	}
@@ -707,6 +729,9 @@ func mapRow(row *ent.ContainerMetadata) *Container {
 		ImageName:                row.ImageName,
 		LifecyclePolicy:          row.LifecyclePolicy,
 		StoragePolicy:            row.StoragePolicy,
+		ImageRef:                 row.ImageRef,
+		EgressAllowlist:          row.EgressAllowlist,
+		ImageDigest:              row.ImageDigest,
 		ProviderRef:              row.ProviderRef,
 		CreatedAt:                row.CreatedAt,
 		UpdatedAt:                row.UpdatedAt,

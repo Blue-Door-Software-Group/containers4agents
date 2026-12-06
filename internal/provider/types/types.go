@@ -18,6 +18,17 @@ type SandboxSpec struct {
 	// is removed (VolumePurger removes it), so a sandbox created again under the id finds it.
 	Persistent bool
 	Runtime    RuntimeOptions
+	// Request images (policy request_images): RegistryAuth logs in for this pull only, never
+	// stored; AlwaysPull makes the registry check every use (a private image another tenant
+	// pulled is never served from the cache); EgressAllowlist is the egress_allowlist hosts.
+	RegistryAuth    *RegistryAuth
+	AlwaysPull      bool
+	EgressAllowlist []string
+}
+
+// RegistryAuth is a registry login for one pull.
+type RegistryAuth struct {
+	Server, Username, Password string
 }
 
 // VolumePurger removes a persistent sandbox's workspace volume (a prune with purge).
@@ -27,8 +38,9 @@ type VolumePurger interface {
 
 // Network modes of a sandbox.
 const (
-	NetworkNone   = "none"
-	NetworkEgress = "egress"
+	NetworkNone            = "none"
+	NetworkEgress          = "egress"
+	NetworkEgressAllowlist = "egress_allowlist"
 )
 
 type RuntimeOptions struct {
@@ -50,6 +62,8 @@ type RuntimeOptions struct {
 type ProviderContainer struct {
 	ProviderRef string
 	State       string
+	// ImageDigest is the image it was created from (repo@sha256:…, or the image id), when known.
+	ImageDigest string
 }
 
 type ExecRequest struct {

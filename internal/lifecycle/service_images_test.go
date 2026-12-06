@@ -19,7 +19,7 @@ type specProvider struct {
 
 func (p specProvider) CreateSandbox(_ context.Context, spec types.SandboxSpec) (types.ProviderContainer, error) {
 	*p.spec = spec
-	return types.ProviderContainer{ProviderRef: "provider-1", State: StateRunning}, nil
+	return types.ProviderContainer{ProviderRef: "provider-1", State: StateRunning, ImageDigest: "ghcr.io/acme/dev@sha256:abc"}, nil
 }
 
 // memRepo is a repository holding rows in a map, enough for create.
@@ -30,7 +30,8 @@ func memRepo(rows map[string]*repository.Container, created *repository.CreatePa
 				return nil, repository.ErrExternalIDTaken
 			}
 			*created = p
-			row := &repository.Container{ExternalID: p.ExternalID, State: StateCreating, Profile: p.Profile, ImageVersion: p.ImageVersion, ImageName: p.ImageName, LifecyclePolicy: p.LifecyclePolicy, StoragePolicy: p.StoragePolicy}
+			row := &repository.Container{ExternalID: p.ExternalID, State: StateCreating, Profile: p.Profile, ImageVersion: p.ImageVersion, ImageName: p.ImageName, LifecyclePolicy: p.LifecyclePolicy, StoragePolicy: p.StoragePolicy,
+				ImageRef: p.ImageRef, EgressAllowlist: p.EgressAllowlist}
 			rows[p.ExternalID] = row
 			return row, nil
 		},
@@ -44,6 +45,9 @@ func memRepo(rows map[string]*repository.Container, created *repository.CreatePa
 			r := rows[p.ExternalID]
 			r.State = p.State
 			r.IdleStopDeadlineAt = p.IdleStopDeadlineAt
+			if p.ImageDigest != nil {
+				r.ImageDigest = *p.ImageDigest
+			}
 			return r, nil
 		},
 	}

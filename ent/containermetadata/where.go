@@ -145,6 +145,16 @@ func StoragePolicy(v string) predicate.ContainerMetadata {
 	return predicate.ContainerMetadata(sql.FieldEQ(FieldStoragePolicy, v))
 }
 
+// ImageRef applies equality check predicate on the "image_ref" field. It's identical to ImageRefEQ.
+func ImageRef(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEQ(FieldImageRef, v))
+}
+
+// ImageDigest applies equality check predicate on the "image_digest" field. It's identical to ImageDigestEQ.
+func ImageDigest(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEQ(FieldImageDigest, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.ContainerMetadata {
 	return predicate.ContainerMetadata(sql.FieldEQ(FieldCreatedAt, v))
@@ -1158,6 +1168,166 @@ func StoragePolicyEqualFold(v string) predicate.ContainerMetadata {
 // StoragePolicyContainsFold applies the ContainsFold predicate on the "storage_policy" field.
 func StoragePolicyContainsFold(v string) predicate.ContainerMetadata {
 	return predicate.ContainerMetadata(sql.FieldContainsFold(FieldStoragePolicy, v))
+}
+
+// ImageRefEQ applies the EQ predicate on the "image_ref" field.
+func ImageRefEQ(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEQ(FieldImageRef, v))
+}
+
+// ImageRefNEQ applies the NEQ predicate on the "image_ref" field.
+func ImageRefNEQ(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNEQ(FieldImageRef, v))
+}
+
+// ImageRefIn applies the In predicate on the "image_ref" field.
+func ImageRefIn(vs ...string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldIn(FieldImageRef, vs...))
+}
+
+// ImageRefNotIn applies the NotIn predicate on the "image_ref" field.
+func ImageRefNotIn(vs ...string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNotIn(FieldImageRef, vs...))
+}
+
+// ImageRefGT applies the GT predicate on the "image_ref" field.
+func ImageRefGT(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldGT(FieldImageRef, v))
+}
+
+// ImageRefGTE applies the GTE predicate on the "image_ref" field.
+func ImageRefGTE(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldGTE(FieldImageRef, v))
+}
+
+// ImageRefLT applies the LT predicate on the "image_ref" field.
+func ImageRefLT(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldLT(FieldImageRef, v))
+}
+
+// ImageRefLTE applies the LTE predicate on the "image_ref" field.
+func ImageRefLTE(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldLTE(FieldImageRef, v))
+}
+
+// ImageRefContains applies the Contains predicate on the "image_ref" field.
+func ImageRefContains(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldContains(FieldImageRef, v))
+}
+
+// ImageRefHasPrefix applies the HasPrefix predicate on the "image_ref" field.
+func ImageRefHasPrefix(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldHasPrefix(FieldImageRef, v))
+}
+
+// ImageRefHasSuffix applies the HasSuffix predicate on the "image_ref" field.
+func ImageRefHasSuffix(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldHasSuffix(FieldImageRef, v))
+}
+
+// ImageRefIsNil applies the IsNil predicate on the "image_ref" field.
+func ImageRefIsNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldIsNull(FieldImageRef))
+}
+
+// ImageRefNotNil applies the NotNil predicate on the "image_ref" field.
+func ImageRefNotNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNotNull(FieldImageRef))
+}
+
+// ImageRefEqualFold applies the EqualFold predicate on the "image_ref" field.
+func ImageRefEqualFold(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEqualFold(FieldImageRef, v))
+}
+
+// ImageRefContainsFold applies the ContainsFold predicate on the "image_ref" field.
+func ImageRefContainsFold(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldContainsFold(FieldImageRef, v))
+}
+
+// EgressAllowlistIsNil applies the IsNil predicate on the "egress_allowlist" field.
+func EgressAllowlistIsNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldIsNull(FieldEgressAllowlist))
+}
+
+// EgressAllowlistNotNil applies the NotNil predicate on the "egress_allowlist" field.
+func EgressAllowlistNotNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNotNull(FieldEgressAllowlist))
+}
+
+// ImageDigestEQ applies the EQ predicate on the "image_digest" field.
+func ImageDigestEQ(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEQ(FieldImageDigest, v))
+}
+
+// ImageDigestNEQ applies the NEQ predicate on the "image_digest" field.
+func ImageDigestNEQ(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNEQ(FieldImageDigest, v))
+}
+
+// ImageDigestIn applies the In predicate on the "image_digest" field.
+func ImageDigestIn(vs ...string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldIn(FieldImageDigest, vs...))
+}
+
+// ImageDigestNotIn applies the NotIn predicate on the "image_digest" field.
+func ImageDigestNotIn(vs ...string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNotIn(FieldImageDigest, vs...))
+}
+
+// ImageDigestGT applies the GT predicate on the "image_digest" field.
+func ImageDigestGT(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldGT(FieldImageDigest, v))
+}
+
+// ImageDigestGTE applies the GTE predicate on the "image_digest" field.
+func ImageDigestGTE(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldGTE(FieldImageDigest, v))
+}
+
+// ImageDigestLT applies the LT predicate on the "image_digest" field.
+func ImageDigestLT(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldLT(FieldImageDigest, v))
+}
+
+// ImageDigestLTE applies the LTE predicate on the "image_digest" field.
+func ImageDigestLTE(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldLTE(FieldImageDigest, v))
+}
+
+// ImageDigestContains applies the Contains predicate on the "image_digest" field.
+func ImageDigestContains(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldContains(FieldImageDigest, v))
+}
+
+// ImageDigestHasPrefix applies the HasPrefix predicate on the "image_digest" field.
+func ImageDigestHasPrefix(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldHasPrefix(FieldImageDigest, v))
+}
+
+// ImageDigestHasSuffix applies the HasSuffix predicate on the "image_digest" field.
+func ImageDigestHasSuffix(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldHasSuffix(FieldImageDigest, v))
+}
+
+// ImageDigestIsNil applies the IsNil predicate on the "image_digest" field.
+func ImageDigestIsNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldIsNull(FieldImageDigest))
+}
+
+// ImageDigestNotNil applies the NotNil predicate on the "image_digest" field.
+func ImageDigestNotNil() predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldNotNull(FieldImageDigest))
+}
+
+// ImageDigestEqualFold applies the EqualFold predicate on the "image_digest" field.
+func ImageDigestEqualFold(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldEqualFold(FieldImageDigest, v))
+}
+
+// ImageDigestContainsFold applies the ContainsFold predicate on the "image_digest" field.
+func ImageDigestContainsFold(v string) predicate.ContainerMetadata {
+	return predicate.ContainerMetadata(sql.FieldContainsFold(FieldImageDigest, v))
 }
 
 // And groups predicates with the AND operator between them.
