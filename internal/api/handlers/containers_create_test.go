@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -48,12 +49,12 @@ func TestCreate_Body(t *testing.T) {
 
 	// No body: today's create.
 	rec := postCreate(t, h, "")
-	if rec.Code != http.StatusCreated || got != (lifecycle.CreateOptions{}) {
+	if rec.Code != http.StatusCreated || !reflect.DeepEqual(got, lifecycle.CreateOptions{}) {
 		t.Fatalf("empty body: %d %+v", rec.Code, got)
 	}
 
 	rec = postCreate(t, h, `{"image":"swarm-dev","external_id":"swarm-u-p","if_exists":"return"}`)
-	if rec.Code != http.StatusOK || got != (lifecycle.CreateOptions{Image: "swarm-dev", ExternalID: "swarm-u-p", ReturnExisting: true}) {
+	if rec.Code != http.StatusOK || !reflect.DeepEqual(got, lifecycle.CreateOptions{Image: "swarm-dev", ExternalID: "swarm-u-p", ReturnExisting: true}) {
 		t.Fatalf("existing: %d %+v", rec.Code, got)
 	}
 	var resp map[string]any

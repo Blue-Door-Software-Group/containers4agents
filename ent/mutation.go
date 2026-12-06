@@ -55,6 +55,10 @@ type ContainerMetadataMutation struct {
 	image_name                  *string
 	lifecycle_policy            *string
 	storage_policy              *string
+	image_ref                   *string
+	egress_allowlist            *[]string
+	appendegress_allowlist      []string
+	image_digest                *string
 	clearedFields               map[string]struct{}
 	done                        bool
 	oldValue                    func(context.Context) (*ContainerMetadata, error)
@@ -963,6 +967,169 @@ func (m *ContainerMetadataMutation) ResetStoragePolicy() {
 	delete(m.clearedFields, containermetadata.FieldStoragePolicy)
 }
 
+// SetImageRef sets the "image_ref" field.
+func (m *ContainerMetadataMutation) SetImageRef(s string) {
+	m.image_ref = &s
+}
+
+// ImageRef returns the value of the "image_ref" field in the mutation.
+func (m *ContainerMetadataMutation) ImageRef() (r string, exists bool) {
+	v := m.image_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageRef returns the old "image_ref" field's value of the ContainerMetadata entity.
+// If the ContainerMetadata object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ContainerMetadataMutation) OldImageRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageRef: %w", err)
+	}
+	return oldValue.ImageRef, nil
+}
+
+// ClearImageRef clears the value of the "image_ref" field.
+func (m *ContainerMetadataMutation) ClearImageRef() {
+	m.image_ref = nil
+	m.clearedFields[containermetadata.FieldImageRef] = struct{}{}
+}
+
+// ImageRefCleared returns if the "image_ref" field was cleared in this mutation.
+func (m *ContainerMetadataMutation) ImageRefCleared() bool {
+	_, ok := m.clearedFields[containermetadata.FieldImageRef]
+	return ok
+}
+
+// ResetImageRef resets all changes to the "image_ref" field.
+func (m *ContainerMetadataMutation) ResetImageRef() {
+	m.image_ref = nil
+	delete(m.clearedFields, containermetadata.FieldImageRef)
+}
+
+// SetEgressAllowlist sets the "egress_allowlist" field.
+func (m *ContainerMetadataMutation) SetEgressAllowlist(s []string) {
+	m.egress_allowlist = &s
+	m.appendegress_allowlist = nil
+}
+
+// EgressAllowlist returns the value of the "egress_allowlist" field in the mutation.
+func (m *ContainerMetadataMutation) EgressAllowlist() (r []string, exists bool) {
+	v := m.egress_allowlist
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEgressAllowlist returns the old "egress_allowlist" field's value of the ContainerMetadata entity.
+// If the ContainerMetadata object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ContainerMetadataMutation) OldEgressAllowlist(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEgressAllowlist is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEgressAllowlist requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEgressAllowlist: %w", err)
+	}
+	return oldValue.EgressAllowlist, nil
+}
+
+// AppendEgressAllowlist adds s to the "egress_allowlist" field.
+func (m *ContainerMetadataMutation) AppendEgressAllowlist(s []string) {
+	m.appendegress_allowlist = append(m.appendegress_allowlist, s...)
+}
+
+// AppendedEgressAllowlist returns the list of values that were appended to the "egress_allowlist" field in this mutation.
+func (m *ContainerMetadataMutation) AppendedEgressAllowlist() ([]string, bool) {
+	if len(m.appendegress_allowlist) == 0 {
+		return nil, false
+	}
+	return m.appendegress_allowlist, true
+}
+
+// ClearEgressAllowlist clears the value of the "egress_allowlist" field.
+func (m *ContainerMetadataMutation) ClearEgressAllowlist() {
+	m.egress_allowlist = nil
+	m.appendegress_allowlist = nil
+	m.clearedFields[containermetadata.FieldEgressAllowlist] = struct{}{}
+}
+
+// EgressAllowlistCleared returns if the "egress_allowlist" field was cleared in this mutation.
+func (m *ContainerMetadataMutation) EgressAllowlistCleared() bool {
+	_, ok := m.clearedFields[containermetadata.FieldEgressAllowlist]
+	return ok
+}
+
+// ResetEgressAllowlist resets all changes to the "egress_allowlist" field.
+func (m *ContainerMetadataMutation) ResetEgressAllowlist() {
+	m.egress_allowlist = nil
+	m.appendegress_allowlist = nil
+	delete(m.clearedFields, containermetadata.FieldEgressAllowlist)
+}
+
+// SetImageDigest sets the "image_digest" field.
+func (m *ContainerMetadataMutation) SetImageDigest(s string) {
+	m.image_digest = &s
+}
+
+// ImageDigest returns the value of the "image_digest" field in the mutation.
+func (m *ContainerMetadataMutation) ImageDigest() (r string, exists bool) {
+	v := m.image_digest
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageDigest returns the old "image_digest" field's value of the ContainerMetadata entity.
+// If the ContainerMetadata object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ContainerMetadataMutation) OldImageDigest(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageDigest is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageDigest requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageDigest: %w", err)
+	}
+	return oldValue.ImageDigest, nil
+}
+
+// ClearImageDigest clears the value of the "image_digest" field.
+func (m *ContainerMetadataMutation) ClearImageDigest() {
+	m.image_digest = nil
+	m.clearedFields[containermetadata.FieldImageDigest] = struct{}{}
+}
+
+// ImageDigestCleared returns if the "image_digest" field was cleared in this mutation.
+func (m *ContainerMetadataMutation) ImageDigestCleared() bool {
+	_, ok := m.clearedFields[containermetadata.FieldImageDigest]
+	return ok
+}
+
+// ResetImageDigest resets all changes to the "image_digest" field.
+func (m *ContainerMetadataMutation) ResetImageDigest() {
+	m.image_digest = nil
+	delete(m.clearedFields, containermetadata.FieldImageDigest)
+}
+
 // Where appends a list predicates to the ContainerMetadataMutation builder.
 func (m *ContainerMetadataMutation) Where(ps ...predicate.ContainerMetadata) {
 	m.predicates = append(m.predicates, ps...)
@@ -997,7 +1164,7 @@ func (m *ContainerMetadataMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ContainerMetadataMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 21)
 	if m.created_at != nil {
 		fields = append(fields, containermetadata.FieldCreatedAt)
 	}
@@ -1052,6 +1219,15 @@ func (m *ContainerMetadataMutation) Fields() []string {
 	if m.storage_policy != nil {
 		fields = append(fields, containermetadata.FieldStoragePolicy)
 	}
+	if m.image_ref != nil {
+		fields = append(fields, containermetadata.FieldImageRef)
+	}
+	if m.egress_allowlist != nil {
+		fields = append(fields, containermetadata.FieldEgressAllowlist)
+	}
+	if m.image_digest != nil {
+		fields = append(fields, containermetadata.FieldImageDigest)
+	}
 	return fields
 }
 
@@ -1096,6 +1272,12 @@ func (m *ContainerMetadataMutation) Field(name string) (ent.Value, bool) {
 		return m.LifecyclePolicy()
 	case containermetadata.FieldStoragePolicy:
 		return m.StoragePolicy()
+	case containermetadata.FieldImageRef:
+		return m.ImageRef()
+	case containermetadata.FieldEgressAllowlist:
+		return m.EgressAllowlist()
+	case containermetadata.FieldImageDigest:
+		return m.ImageDigest()
 	}
 	return nil, false
 }
@@ -1141,6 +1323,12 @@ func (m *ContainerMetadataMutation) OldField(ctx context.Context, name string) (
 		return m.OldLifecyclePolicy(ctx)
 	case containermetadata.FieldStoragePolicy:
 		return m.OldStoragePolicy(ctx)
+	case containermetadata.FieldImageRef:
+		return m.OldImageRef(ctx)
+	case containermetadata.FieldEgressAllowlist:
+		return m.OldEgressAllowlist(ctx)
+	case containermetadata.FieldImageDigest:
+		return m.OldImageDigest(ctx)
 	}
 	return nil, fmt.Errorf("unknown ContainerMetadata field %s", name)
 }
@@ -1276,6 +1464,27 @@ func (m *ContainerMetadataMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetStoragePolicy(v)
 		return nil
+	case containermetadata.FieldImageRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageRef(v)
+		return nil
+	case containermetadata.FieldEgressAllowlist:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEgressAllowlist(v)
+		return nil
+	case containermetadata.FieldImageDigest:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageDigest(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ContainerMetadata field %s", name)
 }
@@ -1351,6 +1560,15 @@ func (m *ContainerMetadataMutation) ClearedFields() []string {
 	if m.FieldCleared(containermetadata.FieldStoragePolicy) {
 		fields = append(fields, containermetadata.FieldStoragePolicy)
 	}
+	if m.FieldCleared(containermetadata.FieldImageRef) {
+		fields = append(fields, containermetadata.FieldImageRef)
+	}
+	if m.FieldCleared(containermetadata.FieldEgressAllowlist) {
+		fields = append(fields, containermetadata.FieldEgressAllowlist)
+	}
+	if m.FieldCleared(containermetadata.FieldImageDigest) {
+		fields = append(fields, containermetadata.FieldImageDigest)
+	}
 	return fields
 }
 
@@ -1394,6 +1612,15 @@ func (m *ContainerMetadataMutation) ClearField(name string) error {
 		return nil
 	case containermetadata.FieldStoragePolicy:
 		m.ClearStoragePolicy()
+		return nil
+	case containermetadata.FieldImageRef:
+		m.ClearImageRef()
+		return nil
+	case containermetadata.FieldEgressAllowlist:
+		m.ClearEgressAllowlist()
+		return nil
+	case containermetadata.FieldImageDigest:
+		m.ClearImageDigest()
 		return nil
 	}
 	return fmt.Errorf("unknown ContainerMetadata nullable field %s", name)
@@ -1456,6 +1683,15 @@ func (m *ContainerMetadataMutation) ResetField(name string) error {
 		return nil
 	case containermetadata.FieldStoragePolicy:
 		m.ResetStoragePolicy()
+		return nil
+	case containermetadata.FieldImageRef:
+		m.ResetImageRef()
+		return nil
+	case containermetadata.FieldEgressAllowlist:
+		m.ResetEgressAllowlist()
+		return nil
+	case containermetadata.FieldImageDigest:
+		m.ResetImageDigest()
 		return nil
 	}
 	return fmt.Errorf("unknown ContainerMetadata field %s", name)

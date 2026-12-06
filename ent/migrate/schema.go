@@ -29,6 +29,9 @@ var (
 		{Name: "image_name", Type: field.TypeString, Nullable: true},
 		{Name: "lifecycle_policy", Type: field.TypeString, Nullable: true},
 		{Name: "storage_policy", Type: field.TypeString, Nullable: true},
+		{Name: "image_ref", Type: field.TypeString, Nullable: true},
+		{Name: "egress_allowlist", Type: field.TypeJSON, Nullable: true},
+		{Name: "image_digest", Type: field.TypeString, Nullable: true},
 	}
 	// ContainerMetadataTable holds the schema information for the "container_metadata" table.
 	ContainerMetadataTable = &schema.Table{

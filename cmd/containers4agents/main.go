@@ -17,6 +17,7 @@ import (
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/api/middleware"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/auth"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/config"
+	"github.com/Blue-Door-Software-Group/containers4agents/internal/egressproxy"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/execution"
 	filesvc "github.com/Blue-Door-Software-Group/containers4agents/internal/files"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/idempotency"
@@ -33,6 +34,11 @@ import (
 )
 
 func main() {
+	// An egress_allowlist sandbox's proxy runs from this image (internal/egressproxy).
+	if len(os.Args) > 1 && os.Args[1] == "egress-proxy" {
+		egressproxy.Main()
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error("service exited with error", "error", err)
 		os.Exit(1)
@@ -103,6 +109,8 @@ func run() error {
 		RegistryUsername: cfg.DockerRegistryUsername,
 		RegistryPassword: cfg.DockerRegistryPassword,
 		DevMode:          cfg.DevMode,
+		// egress_allowlist sandboxes' proxies run this image (normally c4a's own).
+		EgressProxyImage: os.Getenv("C4A_EGRESS_PROXY_IMAGE"),
 	})
 	if err != nil {
 		return fmt.Errorf("initialize docker provider: %w", err)
@@ -311,6 +319,36 @@ func applyImages(cfg *config.Config, resourcePolicy policy.ResourcePolicy) error
 		images[name] = config.Image{Name: name, Network: network, Settings: settings,
 			AllowStopOnly: spec.AllowStopOnly, AllowPersistent: spec.AllowPersistent}
 	}
+	if r := resourcePolicy.RequestImages; r != nil {
+		// One internal image per allowed profile and network: the ref comes with each create.
+		for _, profileName := range r.Profiles {
+			profile := resourcePolicy.Profiles[profileName]
+			settings := base
+			settings.DefaultProfile = profileName
+			applyProfile(&settings, profile)
+			settings.DockerImage = ""
+			if r.IdleStopTimeout != "" {
+				d, err := time.ParseDuration(r.IdleStopTimeout)
+				if err != nil {
+					return fmt.Errorf("request_images: idle_stop_timeout: %w", err)
+				}
+				settings.IdleStopTimeout = d
+			}
+			if r.StoppedRetentionTimeout != "" {
+				d, err := time.ParseDuration(r.StoppedRetentionTimeout)
+				if err != nil {
+					return fmt.Errorf("request_images: stopped_retention_timeout: %w", err)
+				}
+				settings.StoppedRetentionTimeout = d
+			}
+			for _, network := range r.Networks {
+				name := policy.RequestImageName(profileName, network)
+				images[name] = config.Image{Name: name, Network: network, Settings: settings, Request: true,
+					AllowStopOnly: r.AllowStopOnly, AllowPersistent: r.AllowPersistent}
+			}
+		}
+		cfg.RequestImages = r
+	}
 	cfg.Images = images
 	cfg.DefaultImageName = resourcePolicy.DefaultImage
 	if cfg.DefaultImageName == "" {
@@ -325,8 +363,10 @@ func applyImages(cfg *config.Config, resourcePolicy policy.ResourcePolicy) error
 // imageInfos lists the registered images for GET /v1/images, sorted by name.
 func imageInfos(cfg config.Config) []handlers.ImageInfo {
 	names := make([]string, 0, len(cfg.Images))
-	for name := range cfg.Images {
-		names = append(names, name)
+	for name, img := range cfg.Images {
+		if !img.Request {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	out := make([]handlers.ImageInfo, 0, len(names))

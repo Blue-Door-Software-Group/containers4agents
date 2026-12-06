@@ -35,6 +35,7 @@ type Provider struct {
 	imagePullPolicy string
 	registryAuth    *registry.AuthConfig
 	devMode         bool
+	proxyImage      string
 }
 
 func New(host string) (*Provider, error) {
@@ -47,6 +48,9 @@ type Options struct {
 	RegistryUsername string
 	RegistryPassword string
 	DevMode          bool
+	// EgressProxyImage runs egress_allowlist sandboxes' proxies (containers4agents' own image);
+	// empty leaves that network unavailable.
+	EgressProxyImage string
 }
 
 func NewWithOptions(host string, opts Options) (*Provider, error) {
@@ -87,17 +91,28 @@ func NewWithOptions(host string, opts Options) (*Provider, error) {
 		imagePullPolicy: pullPolicy,
 		registryAuth:    registryAuth,
 		devMode:         opts.DevMode,
+		proxyImage:      strings.TrimSpace(opts.EgressProxyImage),
 	}, nil
 }
 
 func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (types.ProviderContainer, error) {
-	if err := p.ensureImage(ctx, spec.Image); err != nil {
+	if err := p.ensureImageFor(ctx, spec); err != nil {
 		return types.ProviderContainer{}, err
 	}
 
-	networkMode, err := p.networkMode(ctx, spec.Network)
-	if err != nil {
-		return types.ProviderContainer{}, err
+	var networkMode container.NetworkMode
+	var proxyID string
+	if spec.Network == types.NetworkEgressAllowlist {
+		netName, id, err := p.allowlistNetwork(ctx, spec)
+		if err != nil {
+			return types.ProviderContainer{}, err
+		}
+		networkMode, proxyID = container.NetworkMode(netName), id
+	} else {
+		var err error
+		if networkMode, err = p.networkMode(ctx, spec.Network); err != nil {
+			return types.ProviderContainer{}, err
+		}
 	}
 	var mounts []mount.Mount
 	if spec.Persistent {
@@ -108,9 +123,14 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: name, Target: "/workspace"})
 	}
 	cfg, hostCfg := containerConfig(spec, networkMode, mounts)
+	if proxyID != "" {
+		cfg.Labels[egressProxyLabel] = proxyID
+		cfg.Env = append(cfg.Env, proxyEnv()...)
+	}
 
 	created, err := p.cli.ContainerCreate(ctx, cfg, hostCfg, nil, nil, "")
 	if err != nil {
+		p.removeAllowlistNetwork(ctx, proxyID, string(networkMode))
 		return types.ProviderContainer{}, mapDockerErr(err)
 	}
 	containerID := strings.TrimSpace(created.ID)
@@ -121,6 +141,7 @@ func (p *Provider) CreateSandbox(ctx context.Context, spec types.SandboxSpec) (t
 	return types.ProviderContainer{
 		ProviderRef: containerID,
 		State:       "running",
+		ImageDigest: p.imageDigest(ctx, spec.Image),
 	}, nil
 }
 
@@ -210,6 +231,11 @@ func containerConfig(spec types.SandboxSpec, networkMode container.NetworkMode, 
 }
 
 func (p *Provider) StartSandbox(ctx context.Context, providerRef string) error {
+	if proxy := p.proxyOf(ctx, providerRef); proxy != "" {
+		if err := p.cli.ContainerStart(ctx, proxy, container.StartOptions{}); err != nil {
+			return mapDockerErr(err)
+		}
+	}
 	if err := p.cli.ContainerStart(ctx, providerRef, container.StartOptions{}); err != nil {
 		return mapDockerErr(err)
 	}
@@ -218,15 +244,23 @@ func (p *Provider) StartSandbox(ctx context.Context, providerRef string) error {
 
 func (p *Provider) StopSandbox(ctx context.Context, providerRef string) error {
 	timeout := 10
+	proxy := p.proxyOf(ctx, providerRef)
 	if err := p.cli.ContainerStop(ctx, providerRef, container.StopOptions{Timeout: &timeout}); err != nil {
 		return mapDockerErr(err)
+	}
+	if proxy != "" {
+		_ = p.cli.ContainerStop(ctx, proxy, container.StopOptions{Timeout: &timeout})
 	}
 	return nil
 }
 
 func (p *Provider) PruneSandbox(ctx context.Context, providerRef string) error {
+	proxy, netName := p.proxyOf(ctx, providerRef), p.networkOf(ctx, providerRef)
 	if err := p.cli.ContainerRemove(ctx, providerRef, container.RemoveOptions{Force: true}); err != nil {
 		return mapDockerErr(err)
+	}
+	if proxy != "" {
+		p.removeAllowlistNetwork(ctx, proxy, netName)
 	}
 	return nil
 }
@@ -908,6 +942,8 @@ func (p *Provider) networkMode(ctx context.Context, mode string) (container.Netw
 	switch mode {
 	case "", types.NetworkNone:
 		return container.NetworkMode("none"), nil
+	case types.NetworkEgressAllowlist:
+		return "", fmt.Errorf("%w: egress_allowlist sandboxes get their own network", types.ErrProviderInternal)
 	case types.NetworkEgress:
 		if err := p.ensureEgressNetwork(ctx); err != nil {
 			return "", err

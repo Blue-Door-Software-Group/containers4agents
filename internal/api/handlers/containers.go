@@ -18,6 +18,7 @@ import (
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/idempotency"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/lifecycle"
 	obslog "github.com/Blue-Door-Software-Group/containers4agents/internal/observability/logging"
+	"github.com/Blue-Door-Software-Group/containers4agents/internal/provider/types"
 )
 
 type ContainerService interface {
@@ -81,6 +82,8 @@ type containerResponse struct {
 	Profile                  string  `json:"profile"`
 	ImageVersion             string  `json:"image_version"`
 	Image                    string  `json:"image,omitempty"`
+	ImageRef                 string  `json:"image_ref,omitempty"`
+	ImageDigest              string  `json:"image_digest,omitempty"`
 	Network                  string  `json:"network,omitempty"`
 	Lifecycle                string  `json:"lifecycle,omitempty"`
 	Storage                  string  `json:"storage,omitempty"`
@@ -101,6 +104,21 @@ type createRequest struct {
 	// Lifecycle "stop_only" and Storage "persistent" need an image that allows them.
 	Lifecycle string `json:"lifecycle,omitempty"`
 	Storage   string `json:"storage,omitempty"`
+	// ImageRef names the image by reference instead of Image, when the server's policy has
+	// request_images; Profile and Network choose among what it allows; EgressAllowlist is the
+	// egress_allowlist network's hosts; RegistryAuth logs in for this pull only (never stored or
+	// returned).
+	ImageRef        string        `json:"image_ref,omitempty"`
+	Profile         string        `json:"profile,omitempty"`
+	Network         string        `json:"network,omitempty"`
+	EgressAllowlist []string      `json:"egress_allowlist,omitempty"`
+	RegistryAuth    *registryAuth `json:"registry_auth,omitempty"`
+}
+
+type registryAuth struct {
+	Server   string `json:"server"`
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 // externalIDPattern is what a caller-chosen container id may look like.
@@ -144,7 +162,14 @@ func parseCreateRequest(r *http.Request) (req createRequest, hashParts []string,
 	if req.Storage != "" && req.Storage != lifecycle.StoragePersistent {
 		return req, nil, `storage must be "persistent" when given`
 	}
-	canonical, _ := json.Marshal(req)
+	// A caller chooses an image, never a network, unless it names an image reference.
+	if strings.TrimSpace(req.ImageRef) == "" && (req.Profile != "" || req.Network != "" || len(req.EgressAllowlist) > 0 || req.RegistryAuth != nil) {
+		return req, nil, "profile, network, egress_allowlist and registry_auth go with image_ref"
+	}
+	// The registry login isn't part of what the create is (and never lands in idempotency data).
+	hashed := req
+	hashed.RegistryAuth = nil
+	canonical, _ := json.Marshal(hashed)
 	if string(canonical) == "{}" {
 		return req, nil, ""
 	}
@@ -176,11 +201,16 @@ func (h *ContainerHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	row, err := h.service.CreateContainer(r.Context(), lifecycle.CreateOptions{
-		Image:          body.Image,
-		ExternalID:     body.ExternalID,
-		ReturnExisting: body.IfExists == "return",
-		Lifecycle:      body.Lifecycle,
-		Storage:        body.Storage,
+		Image:           body.Image,
+		ExternalID:      body.ExternalID,
+		ReturnExisting:  body.IfExists == "return",
+		Lifecycle:       body.Lifecycle,
+		Storage:         body.Storage,
+		ImageRef:        strings.TrimSpace(body.ImageRef),
+		Profile:         strings.TrimSpace(body.Profile),
+		Network:         strings.TrimSpace(body.Network),
+		EgressAllowlist: body.EgressAllowlist,
+		RegistryAuth:    body.RegistryAuth.toProvider(),
 	})
 	var exists *lifecycle.ExistsError
 	switch {
@@ -383,6 +413,8 @@ func makeContainerResponse(row *lifecycle.ContainerView) containerResponse {
 		Profile:      row.Profile,
 		ImageVersion: row.ImageVersion,
 		Image:        row.ImageName,
+		ImageRef:     row.ImageRef,
+		ImageDigest:  row.ImageDigest,
 		Network:      row.Network,
 		Lifecycle:    row.Lifecycle,
 		Storage:      row.Storage,
@@ -498,4 +530,11 @@ func writeLifecycleError(w http.ResponseWriter, r *http.Request, err error) int 
 	}
 	apierrors.Write(w, requestID, apiErr)
 	return apiErr.Status
+}
+
+func (a *registryAuth) toProvider() *types.RegistryAuth {
+	if a == nil || (a.Username == "" && a.Password == "") {
+		return nil
+	}
+	return &types.RegistryAuth{Server: strings.TrimSpace(a.Server), Username: a.Username, Password: a.Password}
 }

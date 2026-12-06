@@ -70,6 +70,8 @@ type Config struct {
 	// (its own DockerImage, profile limits and lifecycle times). Empty: one implicit image, these
 	// settings themselves.
 	Images map[string]Image
+	// RequestImages is the policy for creates that name their own image ref (nil: off).
+	RequestImages *policy.RequestImagesPolicy
 }
 
 // Image is a registered container image resolved into the settings its containers run with.
@@ -84,6 +86,8 @@ type Image struct {
 	// Settings is the server's Config with this image's ref, profile, limits and lifecycle times
 	// applied (its own Images left empty).
 	Settings Config
+	// Request: a request image (policy request_images), whose ref comes with each create.
+	Request bool
 }
 
 // Image resolves an image name ("" means the default image). ok is false for an unknown name.

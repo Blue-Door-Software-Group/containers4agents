@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/metadata/repository"
 	obslog "github.com/Blue-Door-Software-Group/containers4agents/internal/observability/logging"
 	obsmetrics "github.com/Blue-Door-Software-Group/containers4agents/internal/observability/metrics"
+	"github.com/Blue-Door-Software-Group/containers4agents/internal/policy"
 	"github.com/Blue-Door-Software-Group/containers4agents/internal/provider/types"
 )
 
@@ -53,6 +55,14 @@ type CreateOptions struct {
 	// Storage is "" (the container's own layer) or StoragePersistent (/workspace on a named volume
 	// that outlives the container).
 	Storage string
+	// ImageRef names the image by reference instead of Image (policy request_images), with
+	// Profile and Network ("" for request_images' default profile and "egress"), EgressAllowlist
+	// for the egress_allowlist network, and RegistryAuth for this pull only (never stored).
+	ImageRef        string
+	Profile         string
+	Network         string
+	EgressAllowlist []string
+	RegistryAuth    *types.RegistryAuth
 }
 
 // Lifecycle and storage policies a create may ask for (its image must allow them).
@@ -78,6 +88,9 @@ type ContainerView struct {
 	// ImageName is the registered image ("" on rows from before images) and Network its mode.
 	ImageName string
 	Network   string
+	// ImageRef is a request image's reference; ImageDigest what it was created from.
+	ImageRef    string
+	ImageDigest string
 	// Lifecycle and Storage are its policies ("" for the defaults).
 	Lifecycle string
 	Storage   string
@@ -114,10 +127,20 @@ func (s *Service) CreateContainer(ctx context.Context, opts CreateOptions) (*Con
 		s.observeLifecycle("create", outcome, time.Since(started))
 	}()
 
-	img, ok := s.cfg.Image(opts.Image)
-	if !ok {
-		outcome = "invalid_request"
-		return nil, fmt.Errorf("%w: %q", ErrUnknownImage, opts.Image)
+	var img config.Image
+	if opts.ImageRef != "" {
+		var err error
+		if img, err = s.requestImage(opts); err != nil {
+			outcome = "invalid_request"
+			return nil, err
+		}
+	} else {
+		var ok bool
+		img, ok = s.cfg.Image(opts.Image)
+		if !ok || img.Request {
+			outcome = "invalid_request"
+			return nil, fmt.Errorf("%w: %q", ErrUnknownImage, opts.Image)
+		}
 	}
 	settings := img.Settings
 	switch {
@@ -189,6 +212,8 @@ func (s *Service) CreateContainer(ctx context.Context, opts CreateOptions) (*Con
 		LifecyclePolicy: opts.Lifecycle,
 		StoragePolicy:   opts.Storage,
 		ReplaceTerminal: opts.ExternalID != "",
+		ImageRef:        opts.ImageRef,
+		EgressAllowlist: opts.EgressAllowlist,
 	})
 	if errors.Is(err, repository.ErrExternalIDTaken) {
 		// A concurrent create took the id first: it exists now.
@@ -216,6 +241,10 @@ func (s *Service) CreateContainer(ctx context.Context, opts CreateOptions) (*Con
 		Image:        settings.DockerImage,
 		Network:      img.Network,
 		Persistent:   opts.Storage == StoragePersistent,
+		// Request images: every use goes past the registry, with this create's login.
+		AlwaysPull:      img.Request,
+		RegistryAuth:    opts.RegistryAuth,
+		EgressAllowlist: opts.EgressAllowlist,
 		Runtime: types.RuntimeOptions{
 			CPUMaxCores:         settings.ContainerCPUMaxCores,
 			MemoryMaxBytes:      settings.ContainerMemoryMaxBytes,
@@ -263,6 +292,7 @@ func (s *Service) CreateContainer(ctx context.Context, opts CreateOptions) (*Con
 		ExternalID:                  externalID,
 		State:                       next,
 		ProviderRef:                 &providerContainer.ProviderRef,
+		ImageDigest:                 &providerContainer.ImageDigest,
 		SetActivityNow:              true,
 		IdleStopDeadlineAt:          &idleDeadline,
 		ClearRetentionPruneDeadline: true,
@@ -628,6 +658,10 @@ func (s *Service) view(c *repository.Container) *ContainerView {
 		v.ImageName, v.Network = img.Name, img.Network
 	}
 	v.Lifecycle, v.Storage = c.LifecyclePolicy, c.StoragePolicy
+	v.ImageRef, v.ImageDigest = c.ImageRef, c.ImageDigest
+	if v.ImageRef != "" {
+		v.ImageName = "" // request images have internal names; the ref is what callers chose
+	}
 	return v
 }
 
@@ -804,3 +838,53 @@ func (s *Service) recordProviderFailure(operation string, category string) {
 	}
 	s.metrics.RecordProviderFailure(operation, category)
 }
+
+// requestImage resolves a create that names its own image reference against policy
+// request_images: the ref, profile and network must be allowed, and egress_allowlist needs hosts.
+func (s *Service) requestImage(opts CreateOptions) (config.Image, error) {
+	r := s.cfg.RequestImages
+	if r == nil {
+		return config.Image{}, fmt.Errorf("%w: this server doesn't take image references", ErrPolicyNotAllowed)
+	}
+	if opts.Image != "" {
+		return config.Image{}, fmt.Errorf("%w: name an image or an image reference, not both", ErrPolicyNotAllowed)
+	}
+	if !r.RefAllowed(opts.ImageRef) {
+		return config.Image{}, fmt.Errorf("%w: image reference %q isn't allowed", ErrPolicyNotAllowed, opts.ImageRef)
+	}
+	profile, network := opts.Profile, opts.Network
+	if profile == "" {
+		profile = r.DefaultProfile
+	}
+	if network == "" {
+		network = policy.NetworkEgress
+	}
+	if !r.ProfileAllowed(profile) {
+		return config.Image{}, fmt.Errorf("%w: profile %q isn't allowed", ErrPolicyNotAllowed, profile)
+	}
+	if !r.NetworkAllowed(network) {
+		return config.Image{}, fmt.Errorf("%w: network %q isn't allowed", ErrPolicyNotAllowed, network)
+	}
+	switch {
+	case network == policy.NetworkEgressAllowlist && len(opts.EgressAllowlist) == 0:
+		return config.Image{}, fmt.Errorf("%w: egress_allowlist needs hosts", ErrPolicyNotAllowed)
+	case network != policy.NetworkEgressAllowlist && len(opts.EgressAllowlist) > 0:
+		return config.Image{}, fmt.Errorf("%w: egress_allowlist hosts need network egress_allowlist", ErrPolicyNotAllowed)
+	case len(opts.EgressAllowlist) > r.MaxHosts():
+		return config.Image{}, fmt.Errorf("%w: at most %d allowlist hosts", ErrPolicyNotAllowed, r.MaxHosts())
+	}
+	for _, h := range opts.EgressAllowlist {
+		if !allowlistHost.MatchString(h) {
+			return config.Image{}, fmt.Errorf("%w: allowlist host %q isn't a host name (or *.domain)", ErrPolicyNotAllowed, h)
+		}
+	}
+	img, ok := s.cfg.Image(policy.RequestImageName(profile, network))
+	if !ok {
+		return config.Image{}, fmt.Errorf("%w: profile %q with network %q", ErrUnknownImage, profile, network)
+	}
+	img.Settings.DockerImage = opts.ImageRef
+	return img, nil
+}
+
+// allowlistHost is a host name, or *.domain.
+var allowlistHost = regexp.MustCompile(`^(\*\.)?([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$`)

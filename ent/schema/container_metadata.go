@@ -70,6 +70,18 @@ func (ContainerMetadata) Fields() []ent.Field {
 		field.String("storage_policy").
 			Optional().
 			Immutable(),
+		// A request image's reference (policy request_images): kept so a pruned container can be
+		// recreated from it. Empty for registered images.
+		field.String("image_ref").
+			Optional().
+			Immutable(),
+		// egress_allowlist network: the hosts its proxy lets through.
+		field.JSON("egress_allowlist", []string{}).
+			Optional().
+			Immutable(),
+		// The image's digest (repo@sha256:…) the container was created from, when Docker knows it.
+		field.String("image_digest").
+			Optional(),
 	}
 }
 

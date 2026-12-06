@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -23,6 +24,9 @@ type ResourcePolicy struct {
 	// one implicit image (ImplicitImageName) built from C4A_DOCKER_IMAGE and the active profile,
 	// which is the behaviour before images existed.
 	Images map[string]ImageSpec `yaml:"images"`
+	// RequestImages, when set, lets a create name its own image reference (see
+	// RequestImagesPolicy). Absent: images come only from Images.
+	RequestImages *RequestImagesPolicy `yaml:"request_images"`
 }
 
 // ImplicitImageName is the image every container gets when none is chosen and no registry says
@@ -191,14 +195,17 @@ func Validate(p ResourcePolicy) error {
 	if err := validateProfile(profile); err != nil {
 		return err
 	}
-	return validateImages(p)
+	if err := validateImages(p); err != nil {
+		return err
+	}
+	return validateRequestImages(p)
 }
 
 // validateImages checks the image registry: names, refs, networks, lifecycle times, and that
 // each image's profile exists and is valid (not only the active one).
 func validateImages(p ResourcePolicy) error {
 	for name, img := range p.Images {
-		if !imageNamePattern.MatchString(name) {
+		if !imageNamePattern.MatchString(name) || strings.HasPrefix(name, RequestImagePrefix) {
 			return fmt.Errorf("%w: image name %q is invalid", ErrInvalidPolicy, name)
 		}
 		if os.ExpandEnv(img.Ref) == "" {

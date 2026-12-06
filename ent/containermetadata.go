@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -54,7 +55,13 @@ type ContainerMetadata struct {
 	LifecyclePolicy string `json:"lifecycle_policy,omitempty"`
 	// StoragePolicy holds the value of the "storage_policy" field.
 	StoragePolicy string `json:"storage_policy,omitempty"`
-	selectValues  sql.SelectValues
+	// ImageRef holds the value of the "image_ref" field.
+	ImageRef string `json:"image_ref,omitempty"`
+	// EgressAllowlist holds the value of the "egress_allowlist" field.
+	EgressAllowlist []string `json:"egress_allowlist,omitempty"`
+	// ImageDigest holds the value of the "image_digest" field.
+	ImageDigest  string `json:"image_digest,omitempty"`
+	selectValues sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -62,11 +69,13 @@ func (*ContainerMetadata) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case containermetadata.FieldEgressAllowlist:
+			values[i] = new([]byte)
 		case containermetadata.FieldExecInProgress:
 			values[i] = new(sql.NullBool)
 		case containermetadata.FieldPruneRetryCount:
 			values[i] = new(sql.NullInt64)
-		case containermetadata.FieldExternalID, containermetadata.FieldState, containermetadata.FieldProfile, containermetadata.FieldImageVersion, containermetadata.FieldProviderRef, containermetadata.FieldLastPruneError, containermetadata.FieldImageName, containermetadata.FieldLifecyclePolicy, containermetadata.FieldStoragePolicy:
+		case containermetadata.FieldExternalID, containermetadata.FieldState, containermetadata.FieldProfile, containermetadata.FieldImageVersion, containermetadata.FieldProviderRef, containermetadata.FieldLastPruneError, containermetadata.FieldImageName, containermetadata.FieldLifecyclePolicy, containermetadata.FieldStoragePolicy, containermetadata.FieldImageRef, containermetadata.FieldImageDigest:
 			values[i] = new(sql.NullString)
 		case containermetadata.FieldCreatedAt, containermetadata.FieldUpdatedAt, containermetadata.FieldLastActivityAt, containermetadata.FieldIdleStopDeadlineAt, containermetadata.FieldRetentionPruneDeadlineAt, containermetadata.FieldStoppedAt, containermetadata.FieldNextPruneRetryAt:
 			values[i] = new(sql.NullTime)
@@ -208,6 +217,26 @@ func (_m *ContainerMetadata) assignValues(columns []string, values []any) error 
 			} else if value.Valid {
 				_m.StoragePolicy = value.String
 			}
+		case containermetadata.FieldImageRef:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field image_ref", values[i])
+			} else if value.Valid {
+				_m.ImageRef = value.String
+			}
+		case containermetadata.FieldEgressAllowlist:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field egress_allowlist", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.EgressAllowlist); err != nil {
+					return fmt.Errorf("unmarshal field egress_allowlist: %w", err)
+				}
+			}
+		case containermetadata.FieldImageDigest:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field image_digest", values[i])
+			} else if value.Valid {
+				_m.ImageDigest = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -311,6 +340,15 @@ func (_m *ContainerMetadata) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("storage_policy=")
 	builder.WriteString(_m.StoragePolicy)
+	builder.WriteString(", ")
+	builder.WriteString("image_ref=")
+	builder.WriteString(_m.ImageRef)
+	builder.WriteString(", ")
+	builder.WriteString("egress_allowlist=")
+	builder.WriteString(fmt.Sprintf("%v", _m.EgressAllowlist))
+	builder.WriteString(", ")
+	builder.WriteString("image_digest=")
+	builder.WriteString(_m.ImageDigest)
 	builder.WriteByte(')')
 	return builder.String()
 }
