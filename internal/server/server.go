@@ -23,7 +23,7 @@ func New(cfg config.Config, logger *slog.Logger, handler http.Handler) *Server {
 	return &Server{
 		httpServer: &http.Server{
 			Addr:              cfg.HTTPListenAddr,
-			Handler:           handler,
+			Handler:           timeResponseOnly(handler, cfg.WriteTimeout),
 			ReadHeaderTimeout: cfg.ReadTimeout,
 			WriteTimeout:      cfg.WriteTimeout,
 			IdleTimeout:       cfg.IdleTimeout,
